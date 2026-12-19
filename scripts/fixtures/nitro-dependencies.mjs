@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createPrivateKey, X509Certificate } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
 import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { get } from 'node:https';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { finished } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -16,7 +18,7 @@ const { createNitro, scanHandlers, copyPublicAssets } = await import(
 );
 const listhenPath = fromNitro.resolve('listhen');
 const fromListhen = createRequire(listhenPath);
-assert.throws(() => fromNitro.resolve('globby'), { code: 'MODULE_NOT_FOUND' });
+const { ZipArchive } = await import(pathToFileURL(fromNitro.resolve('archiver')).href);
 assert.throws(() => fromListhen.resolve('node-forge'), { code: 'MODULE_NOT_FOUND' });
 const root = await mkdtemp(join(tmpdir(), 'magic-sso-dependencies-'));
 const run = promisify(execFile);
@@ -82,6 +84,16 @@ try {
             await readFile(join(nitro.options.output.publicDir, '.well-known/hello.txt'), 'utf8'),
             'asset',
         );
+        const zipPath = join(root, 'public.zip');
+        const zipFile = createWriteStream(zipPath);
+        const written = finished(zipFile);
+        const zip = new ZipArchive();
+        zip.pipe(zipFile);
+        zip.glob('**/*.txt', { cwd: nitro.options.output.publicDir, dot: true });
+        await zip.finalize();
+        await written;
+        const zipContents = await readFile(zipPath);
+        assert.ok(zipContents.includes(Buffer.from('.well-known/hello.txt')));
     } finally {
         await nitro.close();
     }
