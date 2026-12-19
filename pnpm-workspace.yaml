@@ -86,3 +86,8 @@ packageExtensions:
     listhen@1.10.1:
         dependencies:
             selfsigned: ^5.5.0
+    nuxt@4.7.1:
+        dependencies:
+            '@babel/core': ^8.0.5
+            '@babel/plugin-syntax-jsx': ^8.1.5
+            '@babel/plugin-syntax-typescript': ^8.1.5
